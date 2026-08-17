@@ -58,8 +58,9 @@
     return { id: dim.id, min, max, avg, higherIsBetter: dim.higherIsBetter };
   }));
 
-  // Real US counties GeoJSON URL
-  const COUNTIES_URL = 'https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json';
+  // US counties GeoJSON, bundled with the app so the map has no external
+  // runtime dependency (served from public/ at the site root).
+  const COUNTIES_URL = '/geojson-counties-fips.json';
 
   // Search functionality with smart state parsing
   $effect(() => {
