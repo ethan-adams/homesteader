@@ -1,15 +1,15 @@
 import type { Dimension } from '../types';
 
 /**
- * Initial dimensions for county evaluation
- * Starting with 5 dimensions including real FBI crime statistics
+ * Dimensions used to score counties. min and max set the range each raw
+ * value is normalized against (values outside it are clamped).
  */
 export const dimensions: Dimension[] = [
   {
     id: 'land_value',
     name: 'Land Value',
     icon: 'land_value',
-    description: 'Average price per acre for agricultural land (USDA Census 2022 - real API data)',
+    description: 'Average value of agricultural land per acre (USDA Census of Agriculture 2022)',
     unit: '$/acre',
     min: 0,
     max: 50000,
@@ -86,7 +86,7 @@ export const dimensions: Dimension[] = [
     id: 'population_density',
     name: 'Privacy',
     icon: 'population_density',
-    description: 'Population density (2020 Census) - Lower density means more solitude, privacy, and affordable land',
+    description: 'Population density (2020 Census). Lower density means more solitude and privacy.',
     unit: 'people/sq mi',
     min: 0,
     max: 500,
@@ -97,7 +97,7 @@ export const dimensions: Dimension[] = [
     id: 'property_tax_rate',
     name: 'Property Tax',
     icon: 'property_tax_rate',
-    description: 'Effective property tax rate as % of home value (Tax Foundation 2023) - Critical ongoing cost of land ownership',
+    description: 'Effective property tax rate as % of home value (Tax Foundation 2023, state level). An ongoing cost of owning land.',
     unit: '% of value',
     min: 0,
     max: 2.5,
@@ -108,7 +108,7 @@ export const dimensions: Dimension[] = [
     id: 'water_availability',
     name: 'Water Access',
     icon: 'water_availability',
-    description: 'Water availability score based on precipitation, aquifer access, and groundwater depth - Essential for off-grid living',
+    description: 'Water availability score based on precipitation, aquifer access, and groundwater depth. Key for off-grid living.',
     unit: 'score',
     min: 0,
     max: 100,
@@ -119,7 +119,7 @@ export const dimensions: Dimension[] = [
     id: 'hunting_fishing',
     name: 'Hunting/Fishing',
     icon: 'hunting_fishing',
-    description: 'Game/fish populations and public land access - Food security and sustainable protein source',
+    description: 'Game and fish populations and public land access. A local source of food.',
     unit: 'score',
     min: 0,
     max: 100,
@@ -130,7 +130,7 @@ export const dimensions: Dimension[] = [
     id: 'homesteading_freedom',
     name: 'Homestead Freedom',
     icon: 'homesteading_freedom',
-    description: 'Composite score: building code permissiveness, livestock regulations, off-grid friendliness - Ability to build and live independently',
+    description: 'Composite score for building code permissiveness, livestock rules, and off-grid friendliness. How freely you can build and live on your land.',
     unit: 'score',
     min: 0,
     max: 100,
