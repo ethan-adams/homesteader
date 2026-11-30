@@ -144,8 +144,6 @@
   function registerHoverInteractions() {
     if (!map) return;
 
-    console.log('[registerHoverInteractions] Removing old handlers and registering new ones');
-
     // Remove existing handlers by passing the stored function references
     if (mousemoveHandler) {
       map.off('mousemove', 'county-fills', mousemoveHandler);
@@ -166,10 +164,7 @@
     // Create new handler functions
     mousemoveHandler = (e) => {
       // If a county is pinned, don't update tooltip at all
-      if (pinnedCountyFips !== null) {
-        console.log('[mousemove] Blocked by pin:', pinnedCountyFips);
-        return;
-      }
+      if (pinnedCountyFips !== null) return;
 
       if (e.features && e.features.length > 0) {
         const feature = e.features[0];
@@ -218,21 +213,17 @@
     // Click to pin/unpin tooltip
     clickCountyHandler = (e) => {
       countyWasClicked = true;
-      console.log('[click county] Clicked, current pin:', pinnedCountyFips);
       if (e.features && e.features.length > 0) {
         const feature = e.features[0];
         const fipsCode = (feature.properties.STATE || '') + (feature.properties.COUNTY || '');
-        console.log('[click county] County FIPS:', fipsCode);
 
         // If clicking the same county that's already pinned, unpin it
         if (pinnedCountyFips === fipsCode) {
-          console.log('[click county] Unpinning');
           pinnedCountyFips = null;
           updatePinnedCounty(null, $theme);
           return;
         }
 
-        console.log('[click county] Pinning new county');
         // Otherwise, pin this county
         const countyData = countyDataMap.get(fipsCode);
         const scoreData = countyScoresMap.get(fipsCode);
@@ -336,9 +327,6 @@
     }, { passive: false });
 
     map.addControl(new maplibregl.NavigationControl(), 'top-right');
-
-    // Expose map globally for debugging
-    (window as any).map = map;
 
     // Subscribe to score changes
     const unsubscribe = countyScores.subscribe((scores) => {
@@ -778,7 +766,7 @@
               });
             }
           } catch (e) {
-            console.log('County labels not available');
+            console.warn('Could not add county labels (font not available):', e);
           }
 
           // Update colors and highlights
