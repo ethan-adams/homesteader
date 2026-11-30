@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import maplibregl from 'maplibre-gl';
+  import * as maplibregl from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
+  // MapLibre 6 needs the worker URL set explicitly when bundled by Vite.
+  import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
   import { countyScores } from '../stores/dimensions';
   import { theme } from '../stores/theme';
   import { topCounties, topCountiesCount } from '../stores/topCounties';
@@ -11,6 +13,8 @@
   import { countyDatabase } from '../data/countyDatabase';
   import DimensionIcons from './icons/DimensionIcons.svelte';
   import type { CountyBase } from '../data/countyDatabase';
+
+  maplibregl.setWorkerUrl(workerUrl);
 
   let mapContainer: HTMLDivElement;
   let map: maplibregl.Map;
