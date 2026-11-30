@@ -1,3 +1,11 @@
 node_modules/
 dist/
+coverage/
+*.log
+*.local
+.env
+.env.*
+.vercel
+.vscode/
+.idea/
 .DS_Store
