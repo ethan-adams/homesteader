@@ -5,12 +5,31 @@ export type Theme = 'light' | 'dark';
 // Check if we're in browser environment
 const isBrowser = typeof window !== 'undefined';
 
+// Browsers can throw on any localStorage access when site data is blocked,
+// and on writes when storage is full. The theme is a convenience, so a
+// failure here must never stop the app from loading.
+function readSavedTheme(): string | null {
+  try {
+    return localStorage.getItem('theme');
+  } catch {
+    return null;
+  }
+}
+
+function saveTheme(theme: Theme) {
+  try {
+    localStorage.setItem('theme', theme);
+  } catch {
+    // Not saved. The choice still applies for this visit.
+  }
+}
+
 // Detect OS/browser preference
 function getInitialTheme(): Theme {
   if (!isBrowser) return 'dark';
 
   // Check if user has a saved preference
-  const saved = localStorage.getItem('theme');
+  const saved = readSavedTheme();
   if (saved === 'light' || saved === 'dark') return saved;
 
   return 'dark';
@@ -24,7 +43,7 @@ function createThemeStore() {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     mediaQuery.addEventListener('change', (e) => {
       // Only auto-switch if user hasn't manually set a preference
-      if (!localStorage.getItem('theme')) {
+      if (!readSavedTheme()) {
         set(e.matches ? 'dark' : 'light');
       }
     });
@@ -34,7 +53,7 @@ function createThemeStore() {
     subscribe,
     set: (theme: Theme) => {
       if (isBrowser) {
-        localStorage.setItem('theme', theme);
+        saveTheme(theme);
         document.documentElement.setAttribute('data-theme', theme);
       }
       set(theme);
@@ -43,7 +62,7 @@ function createThemeStore() {
       update(current => {
         const newTheme = current === 'light' ? 'dark' : 'light';
         if (isBrowser) {
-          localStorage.setItem('theme', newTheme);
+          saveTheme(newTheme);
           document.documentElement.setAttribute('data-theme', newTheme);
         }
         return newTheme;
