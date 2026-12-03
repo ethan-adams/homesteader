@@ -32,10 +32,10 @@ Manhattan at about 2,000 people per square mile when the real number is about
 75,000. Land value doesn't look like dollars per acre, and growing season pinned
 almost every county to the max score.
 
-Here's what changed. Population density is now rebuilt from Census files by a
+So I fixed what I could. Population density is now rebuilt from Census files by a
 script in this repo, and all 3,221 counties join. Scoring uses each county's
 percentile rank in a dimension instead of a fixed min and max, so a wrong unit or
-scale can't flatten a dimension anymore: only the order matters. The tooltip only
+scale can't flatten a dimension anymore. Only the order matters. The tooltip only
 prints a raw value where I trust the unit, and otherwise says where the county
 ranks. And there are tests on the values themselves: plausible ranges, medians,
 how many distinct values there are, and how many counties share one value. The
