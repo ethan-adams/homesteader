@@ -4,7 +4,7 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   // MapLibre 6 needs the worker URL set explicitly when bundled by Vite.
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-  import { countyScores } from '../stores/dimensions';
+  import { countyScores, countyPercentiles } from '../stores/dimensions';
   import { theme } from '../stores/theme';
   import { topCounties, topCountiesCount } from '../stores/topCounties';
   import { scoreToColor } from '../utils/colors';
@@ -47,20 +47,19 @@
   // Derived: county scores as a Map for fast lookups
   let countyScoresMap = $derived(new Map($countyScores.map(s => [s.fipsCode, s])));
 
-  // Derived: pre-calculated dimension statistics (min, max, avg) for all dimensions
-  // This is calculated once when scores change, not on every tooltip hover
-  let dimensionStats = $derived(dimensions.map(dim => {
-    const allValues = $countyScores.map(c => {
-      const cd = countyDataMap.get(c.fipsCode);
-      return cd?.values[dim.id];
-    }).filter(v => v !== undefined);
+  function percentileOf(dimensionId: string, fipsCode: string) {
+    return countyPercentiles.get(dimensionId)?.get(fipsCode);
+  }
 
-    const min = Math.min(...allValues);
-    const max = Math.max(...allValues);
-    const avg = allValues.reduce((sum, v) => sum + v, 0) / allValues.length;
-
-    return { id: dim.id, min, max, avg, higherIsBetter: dim.higherIsBetter };
-  }));
+  // Print a raw value only when its unit is known to be right; otherwise say
+  // where the county ranks, which stays true even when the source units are off.
+  function describeValue(dim: (typeof dimensions)[number], value: number, fipsCode: string) {
+    const p = percentileOf(dim.id, fipsCode);
+    const rank = p ? `better than ${Math.round(p.betterThan * 100)}% of counties` : '';
+    if (!dim.valueTrusted) return `${dim.name}: ${rank}`;
+    const shown = value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    return `${dim.name}: ${shown} ${dim.unit}${rank ? `, ${rank}` : ''}`;
+  }
 
   // US counties GeoJSON, bundled with the app so the map has no external
   // runtime dependency (served from public/ at the site root).
@@ -995,25 +994,14 @@
     {@const isTopCounty = $topCounties.includes(activeTooltip.data.fipsCode)}
     {@const rank = isTopCounty ? $countyScores.findIndex(c => c.fipsCode === activeTooltip.data.fipsCode) + 1 : null}
 
-    {@const bestDimensions = dimensions.filter(dim => {
-      const thisValue = activeTooltip.data.dimensions[dim.id];
-      if (thisValue === undefined) return false;
-      const stats = dimensionStats.find(s => s.id === dim.id);
-      if (!stats) return false;
-      const bestValue = dim.higherIsBetter ? stats.max : stats.min;
-      return thisValue === bestValue;
-    })}
+    {@const bestDimensions = dimensions.filter(dim =>
+      percentileOf(dim.id, activeTooltip.data.fipsCode)?.isBest ?? false
+    )}
 
     {@const worstDimensions = dimensions.filter(dim => {
-      const thisValue = activeTooltip.data.dimensions[dim.id];
-      if (thisValue === undefined) return false;
-      const stats = dimensionStats.find(s => s.id === dim.id);
-      if (!stats) return false;
-      // Consider "worst" if in bottom 10% of all counties
-      const threshold = dim.higherIsBetter
-        ? stats.min + (stats.max - stats.min) * 0.1
-        : stats.max - (stats.max - stats.min) * 0.1;
-      return dim.higherIsBetter ? thisValue < threshold : thisValue > threshold;
+      // "Poor" means the bottom 10% of counties for that dimension.
+      const p = percentileOf(dim.id, activeTooltip.data.fipsCode);
+      return p !== undefined && p.score < 0.1;
     })}
 
     {@const insights = (() => {
@@ -1179,16 +1167,12 @@
         {#each dimensions as dim}
           {@const value = activeTooltip.data.dimensions[dim.id]}
           {@const hasMissingData = value === undefined}
-          {@const stats = dimensionStats.find(s => s.id === dim.id)}
-          {@const normalizedValue = stats && value !== undefined
-            ? Math.round(((value - stats.min) / (stats.max - stats.min)) * 100)
-            : null}
+          {@const percentile = hasMissingData ? undefined : percentileOf(dim.id, activeTooltip.data.fipsCode)}
+          {@const normalizedValue = percentile ? Math.round(percentile.score * 100) : null}
           <div class="dim-item {hasMissingData ? 'missing-data' : ''}"
                title={hasMissingData
-                 ? `${dim.name} - No data available (not counted in score)`
-                 : normalizedValue !== null
-                   ? `${dim.name}: ${value.toFixed(1)} ${dim.unit || ''}\nScore: ${normalizedValue}/100 (${normalizedValue < 30 ? 'Poor' : normalizedValue < 60 ? 'Average' : 'Good'})`
-                   : `${dim.name}: ${value.toFixed(1)} ${dim.unit || ''}`}>
+                 ? `${dim.name}: no data (not counted in the score)`
+                 : describeValue(dim, value, activeTooltip.data.fipsCode)}>
             <span class="dim-icon">
               <DimensionIcons name={dim.icon ?? 'land_value'} size={14} />
             </span>
@@ -1210,8 +1194,6 @@
                   {normalizedValue}
                 </span>
               </div>
-            {:else}
-              <span class="dim-val">{value.toFixed(0)}</span>
             {/if}
           </div>
         {/each}

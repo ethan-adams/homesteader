@@ -2,7 +2,13 @@ import { writable, derived } from 'svelte/store';
 import type { DimensionWeight, CountyScore } from '../types';
 import { dimensions } from '../data/dimensions';
 import { realCountyData } from '../data/realCountyData';
-import { calculateAllCountyScores } from '../utils/scoring';
+import { buildPercentileTable, calculateAllCountyScores } from '../utils/scoring';
+
+/**
+ * Each county's percentile rank in each dimension. The data never changes at
+ * runtime, so this is computed once and shared with the map tooltip.
+ */
+export const countyPercentiles = buildPercentileTable(realCountyData, dimensions);
 
 /**
  * Store for dimension rank order (drag-and-drop list)
@@ -57,7 +63,7 @@ export const dimensionWeights = derived(
 export const countyScores = derived(
   dimensionWeights,
   ($weights) => {
-    return calculateAllCountyScores(realCountyData, dimensions, $weights);
+    return calculateAllCountyScores(realCountyData, dimensions, $weights, countyPercentiles);
   }
 );
 
