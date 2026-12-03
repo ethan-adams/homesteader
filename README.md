@@ -25,15 +25,26 @@ How to make re-ranking feel instant with no backend. All the scoring runs in the
 browser, and the map recolors all 3,221 counties with a single paint update
 instead of one per county.
 
-I'll be upfront about the data. Some of it is wrong. Land value doesn't look like
-dollars per acre at all, growing season pins almost every county to the max score,
-and a few dimensions are really one number per state spread across its counties.
-My tests check that every file joins on the same FIPS codes, but they never checked
-whether the values made sense, so bad numbers got through. That's the main thing I
-took away from this one: a join test isn't enough, you need checks on the values
-too (ranges, how many distinct values there are, how many hit the cap). Those
-checks, and getting the scripts that pull the data into this repo, are what I'd do
-next.
+I'll be upfront about the data. Some of it was wrong, and some of it still is. My
+first tests only checked that every file joined on the same FIPS codes, never
+whether the values made sense, so bad numbers got through. Population density had
+Manhattan at about 2,000 people per square mile when the real number is about
+75,000. Land value doesn't look like dollars per acre, and growing season pinned
+almost every county to the max score.
+
+Here's what changed. Population density is now rebuilt from Census files by a
+script in this repo, and all 3,221 counties join. Scoring uses each county's
+percentile rank in a dimension instead of a fixed min and max, so a wrong unit or
+scale can't flatten a dimension anymore: only the order matters. The tooltip only
+prints a raw value where I trust the unit, and otherwise says where the county
+ranks. And there are tests on the values themselves: plausible ranges, medians,
+how many distinct values there are, and how many counties share one value. The
+dimensions I know are still weak are written into those tests with the reason, so
+they can't pass quietly.
+
+That's the main thing I took away from this one: a join test isn't enough, you
+need checks on the values too. Next I'd get the build scripts for the other dimensions
+into this repo the same way density is.
 
 ## Run it locally
 
@@ -45,7 +56,7 @@ npm run dev        # http://localhost:5173
 ```
 
 ```bash
-npm test           # unit tests and the FIPS join check
+npm test           # unit tests, the FIPS join check and the value checks
 npm run check      # svelte-check and tsc
 npm run build      # production bundle in dist/
 npm run verify     # check, test and build (what CI runs)
@@ -61,18 +72,19 @@ Three files share the FIPS key:
 | `src/lib/data/countyDatabase.ts` | Name, state and center point for each county, for search and tooltips. |
 | `src/lib/data/realCountyData.ts` | One row per county with a raw value for each dimension. This is what gets scored. |
 
-The two data files are snapshots from 2025-10-31. The scripts that built them
-aren't in this repo yet, so the snapshots are the source of truth for now.
-`src/lib/data/countyJoin.test.ts` checks that all three files have the same set of
-valid, unique FIPS codes.
+Population density is rebuilt by `scripts/build-density.py` (see below). The rest
+of the values are snapshots from 2025-10-31, and the scripts that built them aren't
+in this repo yet. `src/lib/data/countyJoin.test.ts` checks that all three files have
+the same set of valid, unique FIPS codes. `src/lib/data/valueSanity.test.ts` checks
+that the values themselves look real.
 
 ## Dimensions and sources
 
 | Dimension | Source | Notes |
 | --- | --- | --- |
-| Land value | USDA NASS Census of Agriculture 2022 | Missing for 145 counties (78 in Puerto Rico, 36 in Virginia, 25 in Alaska, 6 elsewhere). Units look wrong. |
+| Land value | USDA NASS Census of Agriculture 2022 | Missing for 145 counties (78 in Puerto Rico, 36 in Virginia, 25 in Alaska, 6 elsewhere). Units look wrong, so only the order is used. |
 | Sunny days | Estimated from NOAA 1991 to 2020 climate normals by region | Estimate |
-| Growing season | Estimated from USDA hardiness zones and latitude | Estimate, and most counties hit the cap |
+| Growing season | Estimated from USDA hardiness zones and latitude | Estimate, and too long: the median is 315 frost-free days |
 | Fiber availability | Estimated from FCC state rankings and how urban a county is | Estimate |
 | Crime rate | FBI UCR 2022 state rates, adjusted for urban or rural | About two values per state |
 | Four seasons | Score from latitude and elevation | Rough score |
@@ -80,7 +92,7 @@ valid, unique FIPS codes.
 | Privacy | 2020 Census population divided by 2020 land area | Rebuilt by `scripts/build-density.py`, see below |
 | Property tax | Tax Foundation 2023 effective rate | One value per state |
 | Water access | Score from precipitation and groundwater | Only seven distinct values nationwide |
-| Hunting and fishing | Score for game, fish and public land | Inputs not documented |
+| Hunting and fishing | Score for game, fish and public land | One value per state, inputs not documented |
 | Homestead freedom | Score for building codes, livestock and off-grid rules | Inputs not documented |
 
 ## Rebuilding population density
@@ -113,9 +125,10 @@ Downloads are cached in `.cache/census/`.
 It all runs in the browser on every change (`src/lib/utils/scoring.ts` and
 `src/lib/stores/dimensions.ts`).
 
-Each raw value gets mapped to 0 to 1 using that dimension's min and max from
-`src/lib/data/dimensions.ts`, flipped when lower is better (cost, crime, density).
-Then each dimension gets a weight from where you ranked it. The one in position
+Each county gets its percentile rank in each dimension, from 0 (worst) to 1
+(best), flipped when lower is better (cost, crime, density). Counties with the same
+value share a rank. Ranking by percentile means the units and scale of a source
+don't matter, only the order. Then each dimension gets a weight from where you ranked it. The one in position
 `r` gets `(1/r)^(bias/2)`, and the weights get scaled to add up to 1. The bias
 slider goes from 1.0 (everything counts about the same) to 3.0 (your top picks
 dominate).
