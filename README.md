@@ -77,11 +77,36 @@ valid, unique FIPS codes.
 | Crime rate | FBI UCR 2022 state rates, adjusted for urban or rural | About two values per state |
 | Four seasons | Score from latitude and elevation | Rough score |
 | Scenery | Score from nearby national parks, mountains, trails and coast | 0 for most counties |
-| Privacy | 2020 Census population density | |
+| Privacy | 2020 Census population divided by 2020 land area | Rebuilt by `scripts/build-density.py`, see below |
 | Property tax | Tax Foundation 2023 effective rate | One value per state |
 | Water access | Score from precipitation and groundwater | Only seven distinct values nationwide |
 | Hunting and fishing | Score for game, fish and public land | Inputs not documented |
 | Homestead freedom | Score for building codes, livestock and off-grid rules | Inputs not documented |
+
+## Rebuilding population density
+
+Population density is the one dimension with its build script in the repo.
+`scripts/build-density.py` downloads three Census files, divides 2020 population
+by land area in square miles, and rewrites the density values in
+`src/lib/data/realCountyData.ts`:
+
+- [Vintage 2021 county population estimates](https://www2.census.gov/programs-surveys/popest/datasets/2020-2021/counties/totals/co-est2021-alldata.csv),
+  the April 1, 2020 estimates base, for the 50 states and DC.
+- The [2020 Census redistricting file for Puerto Rico](https://www2.census.gov/programs-surveys/decennial/2020/data/01-Redistricting_File--PL_94-171/Puerto_Rico/),
+  because the county estimates file leaves Puerto Rico out.
+- The [2020 Gazetteer county file](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2020_Gazetteer/)
+  for land area (`ALAND_SQMI`).
+
+```bash
+python3 scripts/build-density.py   # Python 3.9+, no packages needed
+```
+
+The map uses 2010 county codes, so the script maps four 2020 counties back:
+Oglala Lakota (46102 to 46113), Kusilvak (02158 to 02270), Chugach plus Copper
+River summed back into Valdez-Cordova (02261), and Bedford city (51515), which
+merged into Bedford County in 2013 and gets the county's density. It prints a
+match report and exits with an error if any map county is left without a value.
+Downloads are cached in `.cache/census/`.
 
 ## How scoring works
 
